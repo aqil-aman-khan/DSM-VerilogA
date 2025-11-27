@@ -1,0 +1,32 @@
+// VerilogA for BTP, mash_compute, veriloga
+
+`include "constants.vams"
+`include "disciplines.vams"
+
+module mash_compute(clk, rst_n, y1, y2, dout);
+
+	input clk, rst_n, y1, y2;
+	output dout;
+	electrical clk, rst_n, y1, y2, dout;
+
+	parameter real vth = 0.5;
+	real y2_prev, dout_state;
+
+	analog begin
+		@(initial_step) begin
+			y2_prev = 0.0;
+			dout_state = 0.0;
+		end
+		@(cross(V(clk)-vth,+1)) begin
+			if (V(rst_n) < vth) begin
+				y2_prev = 0.0;
+				dout_state = 0.0;
+			end else begin
+				dout_state = (V(y1)-0.5) + ((V(y2)-0.5) - (y2_prev-0.5));
+				y2_prev = V(y2);
+			end
+		end
+		V(dout) <+ transition(dout_state,1n,1n);
+	end
+
+endmodule

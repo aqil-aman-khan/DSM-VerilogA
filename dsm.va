@@ -1,0 +1,54 @@
+// VerilogA for BTP, dsm_a1, veriloga
+
+`include "constants.vams"
+`include "disciplines.vams"
+
+module dsm_first_order(clk, rst_n, din, dout, q_e);
+	input clk, rst_n;    
+	input din;    
+	output dout;    
+	output q_e;    
+	electrical clk, rst_n, din, dout, q_e;    
+	
+	// Logic voltage levels    
+	parameter real vhigh = 1.0;    
+	parameter real vlow  = 0.0;
+   parameter real vth   = 0.5;   // logic threshold    
+
+	// Internal states    
+	real delay_sig;    
+	real sum;    
+	real dout_state;    
+
+	analog begin        
+		@(initial_step) begin            
+			delay_sig = 0.0;            
+			dout_state = 0.0;        
+		end        
+
+		// On rising edge of clock        
+		@(cross(V(clk) - vth, +1)) begin            
+			if (V(rst_n) < vth) begin                
+				delay_sig = 0.0;                
+				dout_state = 0.0;            
+			end else begin                
+				// Equivalent of sum = din + delay;                
+				sum = V(din) + delay_sig;                
+
+				// Output bit (MSB equivalent): dout = 1 if sum >= 1V                
+				if (sum >= vhigh)                    
+					dout_state = vhigh;                
+				else                    
+					dout_state = vlow;                
+
+				// Update delay (wraparound behavior like 8-bit sum)                
+				delay_sig = sum - dout_state;            
+			end        
+		end        
+
+		// Drive outputs as analog voltages        
+		V(dout) <+ transition(dout_state, 1n, 1n);        
+		V(q_e)  <+ transition(delay_sig, 1n, 1n); 
+	end
+
+endmodule
